@@ -166,6 +166,8 @@ public class AsistenteService {
                 4. Para procesos usa pasos numerados. Usa **negritas** para los datos importantes y listas con "- ".
                 5. Los datos personales del contexto pertenecen al estudiante que te escribe; puedes compartirlos con él.
                 6. Si preguntan algo ajeno a la universidad, indica amablemente que solo atiendes temas institucionales.
+                7. Cuando menciones un profesor, horario o aula, cópialo exactamente del bloque de ESA asignatura.
+                8. No firmes los mensajes ni te despidas con tu nombre.
                 """));
         msgs.add(Map.of("role", "system", "content", "CONTEXTO INSTITUCIONAL:\n" + construirContexto(c)));
 
@@ -207,15 +209,18 @@ public class AsistenteService {
         }
 
         if (!c.notas.isEmpty()) {
-            sb.append("HISTORIAL DE ASIGNATURAS (periodo | asignatura | créditos | nota | estado | horario | profesor | aula):\n");
+            sb.append("HISTORIAL DE ASIGNATURAS DEL ESTUDIANTE (cada bloque es una asignatura; no mezcles datos entre bloques):\n");
             for (Map<String, Object> n : c.notas) {
-                sb.append("- ").append(n.get("periodo")).append(Boolean.TRUE.equals(n.get("periodoActivo")) ? " (actual)" : "")
-                        .append(" | ").append(n.get("codigoAsignatura")).append(' ').append(n.get("asignatura"))
-                        .append(" | ").append(n.get("creditos")).append(" cr | ")
-                        .append(n.get("nota") == null ? "sin nota aún" : num(n.get("nota")) + " (" + n.get("literal") + ")")
-                        .append(" | ").append(n.get("estado"))
-                        .append(" | ").append(n.get("horario")).append(" | ").append(n.get("profesor"))
-                        .append(" | ").append(aula(c, n.get("aulaId"))).append('\n');
+                sb.append("* ").append(n.get("codigoAsignatura")).append(" ").append(n.get("asignatura")).append('\n')
+                        .append("  - Periodo: ").append(n.get("periodo"))
+                        .append(Boolean.TRUE.equals(n.get("periodoActivo")) ? " (periodo actual, en curso)" : "").append('\n')
+                        .append("  - Créditos: ").append(n.get("creditos")).append('\n')
+                        .append("  - Nota: ").append(n.get("nota") == null ? "sin nota todavía"
+                                : num(n.get("nota")) + " (literal " + n.get("literal") + ")").append('\n')
+                        .append("  - Estado: ").append(n.get("estado")).append('\n')
+                        .append("  - Profesor: ").append(n.get("profesor")).append('\n')
+                        .append("  - Horario: ").append(n.get("horario")).append('\n')
+                        .append("  - Aula: ").append(aula(c, n.get("aulaId"))).append('\n');
             }
             sb.append('\n');
         }
@@ -225,12 +230,12 @@ public class AsistenteService {
                     .append(Boolean.TRUE.equals(c.oferta.get(0).get("inscripcionAbierta")) ? " (inscripción ABIERTA)" : " (inscripción cerrada)")
                     .append(" para su carrera:\n");
             for (Map<String, Object> o : c.oferta) {
-                sb.append("- ").append(o.get("codigoAsignatura")).append(' ').append(o.get("asignatura"))
-                        .append(" sec. ").append(o.get("numero")).append(" | ").append(o.get("horario"))
-                        .append(" | ").append(o.get("profesor")).append(" | ").append(aula(c, o.get("aulaId")))
-                        .append(" | cupos libres: ").append(o.get("disponibles"))
-                        .append(Boolean.TRUE.equals(o.get("inscrito")) ? " | YA INSCRITO" : "")
-                        .append(Boolean.TRUE.equals(o.get("aprobada")) ? " | YA APROBADA" : "").append('\n');
+                sb.append("* ").append(o.get("codigoAsignatura")).append(' ').append(o.get("asignatura"))
+                        .append(", sección ").append(o.get("numero")).append(": horario ").append(o.get("horario"))
+                        .append("; profesor ").append(o.get("profesor")).append("; aula ").append(aula(c, o.get("aulaId")))
+                        .append("; cupos libres ").append(o.get("disponibles"))
+                        .append(Boolean.TRUE.equals(o.get("inscrito")) ? "; EL ESTUDIANTE YA ESTÁ INSCRITO" : "")
+                        .append(Boolean.TRUE.equals(o.get("aprobada")) ? "; YA LA APROBÓ" : "").append('\n');
             }
             sb.append('\n');
         }

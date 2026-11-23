@@ -74,13 +74,37 @@ public class OllamaClient {
         return e;
     }
 
+    /**
+     * Carga el modelo en memoria al iniciar el servicio (la primera carga tarda ~1 minuto),
+     * así el primer estudiante no tiene que esperar.
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void precalentar() {
+        Thread.ofVirtual().start(() -> {
+            if (!estado().listo()) {
+                log.info("IA local no disponible ({}). El asistente usará el modo básico.", modelo);
+                return;
+            }
+            try {
+                long inicio = System.currentTimeMillis();
+                lento.post().uri("/api/generate")
+                        .body(Map.of("model", modelo, "prompt", "", "keep_alive", "60m"))
+                        .retrieve().toBodilessEntity();
+                log.info("Modelo {} cargado en memoria en {} ms", modelo, System.currentTimeMillis() - inicio);
+            } catch (Exception e) {
+                log.warn("No se pudo precargar el modelo: {}", e.getMessage());
+            }
+        });
+    }
+
     @SuppressWarnings("unchecked")
     public String chat(List<Map<String, String>> mensajes) {
         Map<String, Object> peticion = Map.of(
                 "model", modelo,
                 "messages", mensajes,
                 "stream", false,
-                "options", Map.of("temperature", 0.2, "num_ctx", 8192));
+                "keep_alive", "60m",   // mantiene el modelo en memoria para responder rápido
+                "options", Map.of("temperature", 0.1, "num_ctx", 8192));
         long inicio = System.currentTimeMillis();
         Map<String, Object> r = lento.post().uri("/api/chat").body(peticion).retrieve().body(JSON);
         log.info("Respuesta de Ollama ({}) en {} ms", modelo, System.currentTimeMillis() - inicio);
