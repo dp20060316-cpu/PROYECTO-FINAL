@@ -1,0 +1,114 @@
+{
+  // Tareas para ejecutar la UTA desde VS Code.
+  //   Ctrl+Shift+B  -> "▶ Iniciar UTA" (compila si hace falta, arranca los 6 microservicios y la web)
+  //   Al abrir la carpeta también se inicia sola (runOn: folderOpen).
+  //   Para apagar: Terminal > Ejecutar tarea... > "■ Detener UTA"
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "▶ Iniciar UTA",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Compilar backend (si hace falta)",
+        "discovery-server",
+        "Servicios",
+        "api-gateway",
+        "frontend"
+      ],
+      "group": { "kind": "build", "isDefault": true },
+      "runOptions": { "runOn": "folderOpen" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Servicios",
+      "dependsOn": ["academic-service", "campus-service", "announcement-service", "ai-service"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Compilar backend (si hace falta)",
+      "type": "shell",
+      "command": "if (-not (Test-Path 'backend/api-gateway/target/api-gateway-1.0.0.jar')) { mvn -q -B -f backend/pom.xml package -DskipTests } else { Write-Host 'Backend ya compilado (usa la tarea \"Compilar backend\" para recompilar).' }",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "presentation": { "reveal": "silent", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Compilar backend",
+      "type": "shell",
+      "command": "mvn -B -f backend/pom.xml package -DskipTests",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "■ Detener UTA",
+      "type": "shell",
+      "command": "./detener-backend.ps1",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"] } },
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "discovery-server",
+      "type": "process",
+      "command": "java",
+      "args": ["-Djava.library.path=${workspaceFolder}/backend/lib", "-Dfile.encoding=UTF-8", "-jar", "${workspaceFolder}/backend/discovery-server/target/discovery-server-1.0.0.jar"],
+      "isBackground": true,
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": { "owner": "spring", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Started \\S+ in |APPLICATION FAILED TO START" } }
+    },
+    {
+      "label": "academic-service",
+      "type": "process",
+      "command": "java",
+      "args": ["-Djava.library.path=${workspaceFolder}/backend/lib", "-Dfile.encoding=UTF-8", "-jar", "${workspaceFolder}/backend/academic-service/target/academic-service-1.0.0.jar"],
+      "isBackground": true,
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": { "owner": "spring", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Started \\S+ in |APPLICATION FAILED TO START" } }
+    },
+    {
+      "label": "campus-service",
+      "type": "process",
+      "command": "java",
+      "args": ["-Djava.library.path=${workspaceFolder}/backend/lib", "-Dfile.encoding=UTF-8", "-jar", "${workspaceFolder}/backend/campus-service/target/campus-service-1.0.0.jar"],
+      "isBackground": true,
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": { "owner": "spring", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Started \\S+ in |APPLICATION FAILED TO START" } }
+    },
+    {
+      "label": "announcement-service",
+      "type": "process",
+      "command": "java",
+      "args": ["-Djava.library.path=${workspaceFolder}/backend/lib", "-Dfile.encoding=UTF-8", "-jar", "${workspaceFolder}/backend/announcement-service/target/announcement-service-1.0.0.jar"],
+      "isBackground": true,
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": { "owner": "spring", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Started \\S+ in |APPLICATION FAILED TO START" } }
+    },
+    {
+      "label": "ai-service",
+      "type": "process",
+      "command": "java",
+      "args": ["-Djava.library.path=${workspaceFolder}/backend/lib", "-Dfile.encoding=UTF-8", "-jar", "${workspaceFolder}/backend/ai-service/target/ai-service-1.0.0.jar"],
+      "isBackground": true,
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": { "owner": "spring", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Started \\S+ in |APPLICATION FAILED TO START" } }
+    },
+    {
+      "label": "api-gateway",
+      "type": "process",
+      "command": "java",
+      "args": ["-Djava.library.path=${workspaceFolder}/backend/lib", "-Dfile.encoding=UTF-8", "-jar", "${workspaceFolder}/backend/api-gateway/target/api-gateway-1.0.0.jar"],
+      "isBackground": true,
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": { "owner": "spring", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Started \\S+ in |APPLICATION FAILED TO START" } }
+    },
+    {
+      "label": "frontend",
+      "type": "shell",
+      "command": "npm run dev -- --open",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true },
+      "problemMatcher": { "owner": "vite", "pattern": { "regexp": "^__nunca__$" }, "background": { "activeBegins": true, "beginsPattern": "VITE|vite", "endsPattern": "Local:|ready in" } }
+    }
+  ]
+}
