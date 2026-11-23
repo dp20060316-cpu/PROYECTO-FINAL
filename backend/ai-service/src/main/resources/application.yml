@@ -1,0 +1,21 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: ai-service
+
+uta:
+  ia:
+    # Ollama es gratuito y corre en tu computadora: https://ollama.com
+    # Descarga el modelo una vez con:  ollama pull qwen2.5:7b
+    ollama-url: ${OLLAMA_URL:http://127.0.0.1:11434}
+    modelo: ${OLLAMA_MODEL:qwen2.5:7b}
+    timeout-segundos: 120
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true

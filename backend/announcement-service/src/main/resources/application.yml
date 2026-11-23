@@ -1,0 +1,17 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: announcement-service
+  datasource:
+    url: ${DB_URL_COMUNICACION:jdbc:sqlserver://localhost:1433;databaseName=UTA_Comunicacion;integratedSecurity=true;encrypt=true;trustServerCertificate=true}
+    hikari:
+      maximum-pool-size: 5
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true

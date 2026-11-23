@@ -1,0 +1,6 @@
+backend/**/target/
+backend/lib/
+backend/logs/
+frontend/node_modules/
+frontend/dist/
+.claude/settings.local.json

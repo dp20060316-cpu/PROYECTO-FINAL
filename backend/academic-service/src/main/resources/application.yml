@@ -1,0 +1,28 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: academic-service
+  datasource:
+    # Autenticación de Windows (integratedSecurity). Para usar usuario/contraseña de SQL Server,
+    # defina DB_URL_ACADEMICO con ;user=...;password=... en lugar de integratedSecurity=true
+    url: ${DB_URL_ACADEMICO:jdbc:sqlserver://localhost:1433;databaseName=UTA_Academico;integratedSecurity=true;encrypt=true;trustServerCertificate=true}
+    hikari:
+      maximum-pool-size: 5
+
+uta:
+  jwt:
+    secret: ${JWT_SECRET:UTA-clave-secreta-de-desarrollo-cambiar-en-produccion-2026}
+    horas-validez: 8
+  # Usuario administrador que se crea automáticamente la primera vez (ver README)
+  admin:
+    correo: ${ADMIN_CORREO:admin@uta.edu.do}
+    password: ${ADMIN_PASSWORD:Admin2026!}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
