@@ -141,6 +141,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #c5d8fb; border-c
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .form-grid label, .login-form label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; font-weight: 600; color: #344054; }
 .form-grid .completo { grid-column: 1 / -1; }
+.form-grid .invalido > span { color: var(--rojo); }
+.form-grid .invalido input, .form-grid .invalido select, .form-grid .invalido textarea {
+  border-color: var(--rojo); box-shadow: 0 0 0 3px rgba(224, 49, 49, .15);
+}
 .check { flex-direction: row !important; align-items: center; gap: 8px !important; }
 .check input { width: auto; }
 .modal-botones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }

@@ -39,7 +39,12 @@ public class ApiExceptionHandler {
             if (codigo == 201 || codigo == 515)
                 return error(HttpStatus.BAD_REQUEST, "Faltan campos obligatorios.");
             if (codigo == 245 || codigo == 8114 || codigo == 241)
-                return error(HttpStatus.BAD_REQUEST, "Algún valor tiene un formato incorrecto.");
+                return error(HttpStatus.BAD_REQUEST,
+                        "Algún valor tiene un formato incorrecto (por ejemplo, letras en un campo numérico o una fecha inválida).");
+            if (codigo == 220 || codigo == 8115)
+                return error(HttpStatus.BAD_REQUEST, "Algún número está fuera del rango permitido.");
+            if (codigo == 8152 || codigo == 2628)
+                return error(HttpStatus.BAD_REQUEST, "Algún texto es demasiado largo.");
         }
         log.error("Error de base de datos", ex);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "Error en la base de datos. Revise el registro del servidor.");

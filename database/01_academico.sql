@@ -101,6 +101,97 @@ BEGIN
 END;
 GO
 
+/* -------------------------- VALIDACIONES -------------------------- */
+/* Cada SP de Crear/Actualizar llama a su sp_*_Validar antes de guardar.
+   Si un dato no es válido se lanza THROW 50001 y el mensaje llega tal cual a la web. */
+CREATE OR ALTER PROCEDURE sp_Validar_Telefono @telefono VARCHAR(20) AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @telefono IS NULL RETURN;   -- el teléfono es opcional
+    IF @telefono LIKE '%[^0-9 ()+-]%'
+        THROW 50001, N'El teléfono solo puede contener números (ej. 809-555-0101).', 1;
+    DECLARE @digitos VARCHAR(20) =
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@telefono, ' ', ''), '-', ''), '(', ''), ')', ''), '+', '');
+    IF LEN(@digitos) NOT IN (10, 11) OR (LEN(@digitos) = 11 AND LEFT(@digitos, 1) <> '1')
+        THROW 50001, N'El teléfono debe tener 10 dígitos (ej. 809-555-0101).', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Carrera_Validar
+    @codigo VARCHAR(10), @nombre NVARCHAR(120), @facultad NVARCHAR(120), @duracionAnios INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @codigo IS NULL OR LEN(@codigo) < 2 OR @codigo LIKE '%[^A-Za-z0-9]%'
+        THROW 50001, N'El código de la carrera debe tener de 2 a 10 letras o números, sin espacios (ej. ISW).', 1;
+    IF @nombre IS NULL OR @nombre LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ ,.''-]%'
+        THROW 50001, N'El nombre de la carrera solo puede contener letras y espacios.', 1;
+    IF @facultad IS NULL OR @facultad LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ ,.''-]%'
+        THROW 50001, N'La facultad solo puede contener letras y espacios.', 1;
+    IF @duracionAnios IS NOT NULL AND @duracionAnios NOT BETWEEN 1 AND 8
+        THROW 50001, N'La duración de la carrera debe estar entre 1 y 8 años.', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Periodo_Validar @nombre VARCHAR(20), @fechaInicio DATE, @fechaFin DATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @nombre IS NULL OR @nombre NOT LIKE '[12][0-9][0-9][0-9]-[1-3]'
+        THROW 50001, N'El nombre del periodo debe tener el formato AÑO-NÚMERO (ej. 2027-1).', 1;
+    IF @fechaInicio IS NULL OR @fechaFin IS NULL
+        THROW 50001, N'Indique la fecha de inicio y la fecha de fin del periodo.', 1;
+    IF @fechaFin <= @fechaInicio
+        THROW 50001, N'La fecha de fin debe ser posterior a la fecha de inicio.', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Estudiante_Validar
+    @matricula VARCHAR(12), @nombres NVARCHAR(80), @apellidos NVARCHAR(80), @correo VARCHAR(120),
+    @telefono VARCHAR(20), @fechaIngreso DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @matricula IS NULL OR @matricula NOT LIKE '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+        THROW 50001, N'La matrícula debe tener 8 dígitos (ej. 20260001).', 1;
+    IF @nombres IS NULL OR LEN(@nombres) < 2 OR @nombres LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ .''-]%'
+        THROW 50001, N'Los nombres solo pueden contener letras y espacios.', 1;
+    IF @apellidos IS NULL OR LEN(@apellidos) < 2 OR @apellidos LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ .''-]%'
+        THROW 50001, N'Los apellidos solo pueden contener letras y espacios.', 1;
+    IF @correo IS NULL OR @correo NOT LIKE '_%@_%._%' OR @correo LIKE '% %' OR @correo LIKE '%@%@%'
+        THROW 50001, N'El correo no tiene un formato válido (ej. nombre@dominio.com).', 1;
+    EXEC sp_Validar_Telefono @telefono;
+    IF @fechaIngreso > CAST(GETDATE() AS DATE)
+        THROW 50001, N'La fecha de ingreso no puede ser una fecha futura.', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Asignatura_Validar
+    @codigo VARCHAR(10), @nombre NVARCHAR(120), @creditos INT, @cuatrimestre INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @codigo IS NULL OR @codigo NOT LIKE '[A-Za-z][A-Za-z]%-[0-9][0-9][0-9]' OR @codigo LIKE '%[^A-Za-z0-9-]%'
+        THROW 50001, N'El código de la asignatura debe tener letras, un guion y 3 números (ej. ISW-101).', 1;
+    IF @nombre IS NULL OR @nombre NOT LIKE N'%[a-zA-Z]%'
+        THROW 50001, N'Escriba un nombre válido para la asignatura.', 1;
+    IF @creditos IS NULL OR @creditos NOT BETWEEN 1 AND 6
+        THROW 50001, N'Los créditos deben estar entre 1 y 6.', 1;
+    IF @cuatrimestre IS NOT NULL AND @cuatrimestre NOT BETWEEN 1 AND 15
+        THROW 50001, N'El cuatrimestre debe estar entre 1 y 15.', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Seccion_Validar
+    @numero VARCHAR(5), @profesor NVARCHAR(120), @horario NVARCHAR(60), @cupo INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @numero IS NULL OR @numero LIKE '%[^0-9]%'
+        THROW 50001, N'El número de sección solo puede contener números (ej. 01).', 1;
+    IF @profesor IS NULL OR LEN(@profesor) < 3 OR @profesor LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ .''-]%'
+        THROW 50001, N'El nombre del profesor solo puede contener letras, espacios y puntos (ej. Dra. Carmen Reyes).', 1;
+    IF @horario IS NULL OR @horario NOT LIKE N'%[0-9]%'
+        THROW 50001, N'El horario debe indicar días y horas (ej. Lun/Mié 8:00-10:00).', 1;
+    IF @cupo IS NULL OR @cupo NOT BETWEEN 1 AND 500
+        THROW 50001, N'El cupo debe estar entre 1 y 500 estudiantes.', 1;
+END;
+GO
+
 /* ============================ CARRERA ============================= */
 CREATE OR ALTER PROCEDURE sp_Carrera_Listar AS
 BEGIN
@@ -119,10 +210,11 @@ BEGIN
 END;
 GO
 CREATE OR ALTER PROCEDURE sp_Carrera_Crear
-    @codigo VARCHAR(10), @nombre NVARCHAR(120), @facultad NVARCHAR(120), @duracionAnios TINYINT = 4
+    @codigo VARCHAR(10), @nombre NVARCHAR(120), @facultad NVARCHAR(120), @duracionAnios INT = 4
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Carrera_Validar @codigo, @nombre, @facultad, @duracionAnios;
     INSERT INTO Carrera (Codigo, Nombre, Facultad, DuracionAnios)
     VALUES (UPPER(@codigo), @nombre, @facultad, ISNULL(@duracionAnios, 4));
     DECLARE @id INT = SCOPE_IDENTITY();
@@ -130,10 +222,11 @@ BEGIN
 END;
 GO
 CREATE OR ALTER PROCEDURE sp_Carrera_Actualizar
-    @id INT, @codigo VARCHAR(10), @nombre NVARCHAR(120), @facultad NVARCHAR(120), @duracionAnios TINYINT = 4
+    @id INT, @codigo VARCHAR(10), @nombre NVARCHAR(120), @facultad NVARCHAR(120), @duracionAnios INT = 4
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Carrera_Validar @codigo, @nombre, @facultad, @duracionAnios;
     UPDATE Carrera SET Codigo = UPPER(@codigo), Nombre = @nombre, Facultad = @facultad,
                        DuracionAnios = ISNULL(@duracionAnios, 4)
     WHERE CarreraId = @id;
@@ -175,6 +268,7 @@ CREATE OR ALTER PROCEDURE sp_Periodo_Crear
 AS
 BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
+    EXEC sp_Periodo_Validar @nombre, @fechaInicio, @fechaFin;
     BEGIN TRAN;
         IF ISNULL(@activo, 0) = 1 UPDATE Periodo SET Activo = 0;   -- solo un periodo activo
         INSERT INTO Periodo (Nombre, FechaInicio, FechaFin, InscripcionAbierta, Activo)
@@ -190,6 +284,7 @@ AS
 BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
     IF NOT EXISTS (SELECT 1 FROM Periodo WHERE PeriodoId = @id) THROW 50404, N'El periodo no existe.', 1;
+    EXEC sp_Periodo_Validar @nombre, @fechaInicio, @fechaFin;
     BEGIN TRAN;
         IF ISNULL(@activo, 0) = 1 UPDATE Periodo SET Activo = 0 WHERE PeriodoId <> @id;
         UPDATE Periodo SET Nombre = @nombre, FechaInicio = @fechaInicio, FechaFin = @fechaFin,
@@ -245,6 +340,7 @@ BEGIN
         SET @matricula = @anio + RIGHT('0000' + CAST(@sec AS VARCHAR(4)), 4);
     END
     IF @correo IS NULL OR LTRIM(@correo) = '' SET @correo = @matricula + '@est.uta.edu.do';
+    EXEC sp_Estudiante_Validar @matricula, @nombres, @apellidos, @correo, @telefono, @fechaIngreso;
 
     INSERT INTO Estudiante (Matricula, Nombres, Apellidos, Correo, Telefono, CarreraId, RecintoId, FechaIngreso, Estado)
     VALUES (@matricula, @nombres, @apellidos, LOWER(@correo), @telefono, @carreraId, @recintoId,
@@ -260,6 +356,7 @@ AS
 BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
     IF NOT EXISTS (SELECT 1 FROM Estudiante WHERE EstudianteId = @id) THROW 50404, N'El estudiante no existe.', 1;
+    EXEC sp_Estudiante_Validar @matricula, @nombres, @apellidos, @correo, @telefono, @fechaIngreso;
     BEGIN TRAN;
         UPDATE Estudiante SET Matricula = @matricula, Nombres = @nombres, Apellidos = @apellidos,
                Correo = LOWER(@correo), Telefono = @telefono, CarreraId = @carreraId, RecintoId = @recintoId,
@@ -365,10 +462,11 @@ BEGIN
 END;
 GO
 CREATE OR ALTER PROCEDURE sp_Asignatura_Crear
-    @codigo VARCHAR(10), @nombre NVARCHAR(120), @creditos TINYINT, @carreraId INT, @cuatrimestre TINYINT = 1
+    @codigo VARCHAR(10), @nombre NVARCHAR(120), @creditos INT, @carreraId INT, @cuatrimestre INT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Asignatura_Validar @codigo, @nombre, @creditos, @cuatrimestre;
     INSERT INTO Asignatura (Codigo, Nombre, Creditos, CarreraId, Cuatrimestre)
     VALUES (UPPER(@codigo), @nombre, @creditos, @carreraId, ISNULL(@cuatrimestre, 1));
     DECLARE @id INT = SCOPE_IDENTITY();
@@ -376,10 +474,11 @@ BEGIN
 END;
 GO
 CREATE OR ALTER PROCEDURE sp_Asignatura_Actualizar
-    @id INT, @codigo VARCHAR(10), @nombre NVARCHAR(120), @creditos TINYINT, @carreraId INT, @cuatrimestre TINYINT = 1
+    @id INT, @codigo VARCHAR(10), @nombre NVARCHAR(120), @creditos INT, @carreraId INT, @cuatrimestre INT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Asignatura_Validar @codigo, @nombre, @creditos, @cuatrimestre;
     UPDATE Asignatura SET Codigo = UPPER(@codigo), Nombre = @nombre, Creditos = @creditos,
            CarreraId = @carreraId, Cuatrimestre = ISNULL(@cuatrimestre, 1)
     WHERE AsignaturaId = @id;
@@ -425,10 +524,11 @@ END;
 GO
 CREATE OR ALTER PROCEDURE sp_Seccion_Crear
     @asignaturaId INT, @periodoId INT, @numero VARCHAR(5), @profesor NVARCHAR(120),
-    @aulaId INT, @horario NVARCHAR(60), @cupo SMALLINT
+    @aulaId INT, @horario NVARCHAR(60), @cupo INT
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Seccion_Validar @numero, @profesor, @horario, @cupo;
     INSERT INTO Seccion (AsignaturaId, PeriodoId, Numero, Profesor, AulaId, Horario, Cupo)
     VALUES (@asignaturaId, @periodoId, @numero, @profesor, @aulaId, @horario, @cupo);
     DECLARE @id INT = SCOPE_IDENTITY();
@@ -437,11 +537,12 @@ END;
 GO
 CREATE OR ALTER PROCEDURE sp_Seccion_Actualizar
     @id INT, @asignaturaId INT, @periodoId INT, @numero VARCHAR(5), @profesor NVARCHAR(120),
-    @aulaId INT, @horario NVARCHAR(60), @cupo SMALLINT
+    @aulaId INT, @horario NVARCHAR(60), @cupo INT
 AS
 BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM Seccion WHERE SeccionId = @id) THROW 50404, N'La sección no existe.', 1;
+    EXEC sp_Seccion_Validar @numero, @profesor, @horario, @cupo;
     IF @cupo < (SELECT COUNT(*) FROM Inscripcion WHERE SeccionId = @id)
         THROW 50001, N'El cupo no puede ser menor que la cantidad de estudiantes inscritos.', 1;
     UPDATE Seccion SET AsignaturaId = @asignaturaId, PeriodoId = @periodoId, Numero = @numero,

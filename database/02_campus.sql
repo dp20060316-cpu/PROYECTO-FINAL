@@ -40,6 +40,65 @@ CREATE TABLE Aula (
 );
 GO
 
+/* -------------------------- VALIDACIONES -------------------------- */
+/* Cada SP de Crear/Actualizar llama a su sp_*_Validar antes de guardar (THROW 50001 = mensaje para el usuario). */
+CREATE OR ALTER PROCEDURE sp_Validar_Telefono @telefono VARCHAR(20) AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @telefono IS NULL RETURN;   -- el teléfono es opcional
+    IF @telefono LIKE '%[^0-9 ()+-]%'
+        THROW 50001, N'El teléfono solo puede contener números (ej. 809-555-1000).', 1;
+    DECLARE @digitos VARCHAR(20) =
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@telefono, ' ', ''), '-', ''), '(', ''), ')', ''), '+', '');
+    IF LEN(@digitos) NOT IN (10, 11) OR (LEN(@digitos) = 11 AND LEFT(@digitos, 1) <> '1')
+        THROW 50001, N'El teléfono debe tener 10 dígitos (ej. 809-555-1000).', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Validar_Coordenadas @latitud DECIMAL(9,6), @longitud DECIMAL(9,6) AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @latitud NOT BETWEEN -90 AND 90 THROW 50001, N'La latitud debe estar entre -90 y 90.', 1;
+    IF @longitud NOT BETWEEN -180 AND 180 THROW 50001, N'La longitud debe estar entre -180 y 180.', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Recinto_Validar
+    @codigo VARCHAR(10), @nombre NVARCHAR(120), @direccion NVARCHAR(200), @ciudad NVARCHAR(80),
+    @latitud DECIMAL(9,6), @longitud DECIMAL(9,6), @telefono VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @codigo IS NULL OR LEN(@codigo) < 2 OR @codigo LIKE '%[^A-Za-z0-9]%'
+        THROW 50001, N'El código del recinto debe tener de 2 a 10 letras o números, sin espacios (ej. SD).', 1;
+    IF @nombre IS NULL OR @nombre NOT LIKE N'%[a-zA-Z]%'
+        THROW 50001, N'Escriba un nombre válido para el recinto.', 1;
+    IF @direccion IS NULL OR @direccion NOT LIKE N'%[a-zA-Z]%'
+        THROW 50001, N'Escriba una dirección válida.', 1;
+    IF @ciudad IS NULL OR @ciudad LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ .''-]%'
+        THROW 50001, N'La ciudad solo puede contener letras y espacios.', 1;
+    IF @latitud IS NULL OR @longitud IS NULL
+        THROW 50001, N'Indique la ubicación del recinto en el mapa.', 1;
+    EXEC sp_Validar_Coordenadas @latitud, @longitud;
+    EXEC sp_Validar_Telefono @telefono;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Aula_Validar
+    @codigo VARCHAR(15), @edificio NVARCHAR(60), @piso INT, @capacidad INT,
+    @latitud DECIMAL(9,6), @longitud DECIMAL(9,6)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @codigo IS NULL OR LEN(@codigo) < 2 OR @codigo LIKE '%[^A-Za-z0-9-]%'
+        THROW 50001, N'El código del aula solo puede contener letras, números y guiones (ej. SD-A103).', 1;
+    IF @edificio IS NULL OR @edificio NOT LIKE N'%[a-zA-Z]%'
+        THROW 50001, N'Escriba un nombre válido para el edificio.', 1;
+    IF @piso IS NOT NULL AND @piso NOT BETWEEN 0 AND 50
+        THROW 50001, N'El piso debe estar entre 0 y 50.', 1;
+    IF @capacidad IS NULL OR @capacidad NOT BETWEEN 1 AND 1000
+        THROW 50001, N'La capacidad debe estar entre 1 y 1000 personas.', 1;
+    EXEC sp_Validar_Coordenadas @latitud, @longitud;
+END;
+GO
+
 /* ============================ RECINTO ============================= */
 CREATE OR ALTER PROCEDURE sp_Recinto_Listar AS
 BEGIN
@@ -65,6 +124,7 @@ CREATE OR ALTER PROCEDURE sp_Recinto_Crear
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Recinto_Validar @codigo, @nombre, @direccion, @ciudad, @latitud, @longitud, @telefono;
     INSERT INTO Recinto (Codigo, Nombre, Direccion, Ciudad, Latitud, Longitud, Telefono, Horario, EsSede)
     VALUES (UPPER(@codigo), @nombre, @direccion, @ciudad, @latitud, @longitud, @telefono, @horario, ISNULL(@esSede, 0));
     DECLARE @id INT = SCOPE_IDENTITY();
@@ -78,6 +138,7 @@ CREATE OR ALTER PROCEDURE sp_Recinto_Actualizar
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Recinto_Validar @codigo, @nombre, @direccion, @ciudad, @latitud, @longitud, @telefono;
     UPDATE Recinto SET Codigo = UPPER(@codigo), Nombre = @nombre, Direccion = @direccion, Ciudad = @ciudad,
            Latitud = @latitud, Longitud = @longitud, Telefono = @telefono, Horario = @horario, EsSede = ISNULL(@esSede, 0)
     WHERE RecintoId = @id;
@@ -148,7 +209,7 @@ BEGIN
 END;
 GO
 CREATE OR ALTER PROCEDURE sp_Aula_Crear
-    @recintoId INT, @codigo VARCHAR(15), @edificio NVARCHAR(60), @piso TINYINT = 1, @capacidad SMALLINT,
+    @recintoId INT, @codigo VARCHAR(15), @edificio NVARCHAR(60), @piso INT = 1, @capacidad INT,
     @tipo VARCHAR(15) = 'TEORICA', @latitud DECIMAL(9,6) = NULL, @longitud DECIMAL(9,6) = NULL,
     @equipamiento NVARCHAR(200) = NULL
 AS
@@ -157,6 +218,7 @@ BEGIN
     -- Si no se indican coordenadas, se usan las del recinto
     IF @latitud IS NULL OR @longitud IS NULL
         SELECT @latitud = Latitud, @longitud = Longitud FROM Recinto WHERE RecintoId = @recintoId;
+    EXEC sp_Aula_Validar @codigo, @edificio, @piso, @capacidad, @latitud, @longitud;
     INSERT INTO Aula (RecintoId, Codigo, Edificio, Piso, Capacidad, Tipo, Latitud, Longitud, Equipamiento)
     VALUES (@recintoId, UPPER(@codigo), @edificio, ISNULL(@piso, 1), @capacidad, ISNULL(@tipo, 'TEORICA'),
             @latitud, @longitud, @equipamiento);
@@ -165,7 +227,7 @@ BEGIN
 END;
 GO
 CREATE OR ALTER PROCEDURE sp_Aula_Actualizar
-    @id INT, @recintoId INT, @codigo VARCHAR(15), @edificio NVARCHAR(60), @piso TINYINT = 1, @capacidad SMALLINT,
+    @id INT, @recintoId INT, @codigo VARCHAR(15), @edificio NVARCHAR(60), @piso INT = 1, @capacidad INT,
     @tipo VARCHAR(15) = 'TEORICA', @latitud DECIMAL(9,6) = NULL, @longitud DECIMAL(9,6) = NULL,
     @equipamiento NVARCHAR(200) = NULL
 AS
@@ -173,6 +235,7 @@ BEGIN
     SET NOCOUNT ON;
     IF @latitud IS NULL OR @longitud IS NULL
         SELECT @latitud = Latitud, @longitud = Longitud FROM Recinto WHERE RecintoId = @recintoId;
+    EXEC sp_Aula_Validar @codigo, @edificio, @piso, @capacidad, @latitud, @longitud;
     UPDATE Aula SET RecintoId = @recintoId, Codigo = UPPER(@codigo), Edificio = @edificio, Piso = ISNULL(@piso, 1),
            Capacidad = @capacidad, Tipo = ISNULL(@tipo, 'TEORICA'), Latitud = @latitud, Longitud = @longitud,
            Equipamiento = @equipamiento

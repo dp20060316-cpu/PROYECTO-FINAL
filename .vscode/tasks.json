@@ -103,8 +103,10 @@
     },
     {
       "label": "frontend",
-      "type": "shell",
-      "command": "npm run dev -- --open",
+      // npm.cmd directo: no depende de la política de ejecución de PowerShell (npm.ps1)
+      "type": "process",
+      "command": "npm.cmd",
+      "args": ["run", "dev", "--", "--open"],
       "options": { "cwd": "${workspaceFolder}/frontend" },
       "isBackground": true,
       "presentation": { "reveal": "always", "panel": "dedicated", "focus": true },

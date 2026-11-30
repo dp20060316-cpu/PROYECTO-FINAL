@@ -36,6 +36,35 @@ CREATE TABLE Proceso (
 );
 GO
 
+/* -------------------------- VALIDACIONES -------------------------- */
+/* Cada SP de Crear/Actualizar llama a su sp_*_Validar antes de guardar (THROW 50001 = mensaje para el usuario). */
+CREATE OR ALTER PROCEDURE sp_Anuncio_Validar
+    @titulo NVARCHAR(150), @contenido NVARCHAR(MAX), @fechaPublicacion DATE, @fechaExpiracion DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @titulo IS NULL OR LEN(@titulo) < 3 OR @titulo NOT LIKE N'%[a-zA-Z]%'
+        THROW 50001, N'Escriba un título válido para el anuncio (mínimo 3 caracteres).', 1;
+    IF @contenido IS NULL OR LEN(@contenido) < 10
+        THROW 50001, N'El contenido del anuncio debe tener al menos 10 caracteres.', 1;
+    IF @fechaExpiracion IS NOT NULL AND @fechaExpiracion < ISNULL(@fechaPublicacion, CAST(GETDATE() AS DATE))
+        THROW 50001, N'La fecha de expiración no puede ser anterior a la de publicación.', 1;
+END;
+GO
+CREATE OR ALTER PROCEDURE sp_Proceso_Validar
+    @titulo NVARCHAR(150), @categoria NVARCHAR(60), @descripcion NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @titulo IS NULL OR LEN(@titulo) < 3 OR @titulo NOT LIKE N'%[a-zA-Z]%'
+        THROW 50001, N'Escriba un título válido para el proceso (mínimo 3 caracteres).', 1;
+    IF @categoria IS NULL OR @categoria LIKE N'%[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ /-]%'
+        THROW 50001, N'La categoría solo puede contener letras y espacios.', 1;
+    IF @descripcion IS NULL OR LEN(@descripcion) < 10
+        THROW 50001, N'La descripción del proceso debe tener al menos 10 caracteres.', 1;
+END;
+GO
+
 /* ============================ ANUNCIO ============================= */
 CREATE OR ALTER PROCEDURE sp_Anuncio_Listar AS
 BEGIN
@@ -74,8 +103,7 @@ CREATE OR ALTER PROCEDURE sp_Anuncio_Crear
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF @fechaExpiracion IS NOT NULL AND @fechaExpiracion < ISNULL(@fechaPublicacion, CAST(GETDATE() AS DATE))
-        THROW 50001, N'La fecha de expiración no puede ser anterior a la de publicación.', 1;
+    EXEC sp_Anuncio_Validar @titulo, @contenido, @fechaPublicacion, @fechaExpiracion;
     INSERT INTO Anuncio (Titulo, Contenido, Categoria, RecintoId, FechaPublicacion, FechaExpiracion, Destacado)
     VALUES (@titulo, @contenido, ISNULL(@categoria, 'ACADEMICO'), @recintoId,
             ISNULL(@fechaPublicacion, CAST(GETDATE() AS DATE)), @fechaExpiracion, ISNULL(@destacado, 0));
@@ -89,8 +117,7 @@ CREATE OR ALTER PROCEDURE sp_Anuncio_Actualizar
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF @fechaExpiracion IS NOT NULL AND @fechaExpiracion < ISNULL(@fechaPublicacion, CAST(GETDATE() AS DATE))
-        THROW 50001, N'La fecha de expiración no puede ser anterior a la de publicación.', 1;
+    EXEC sp_Anuncio_Validar @titulo, @contenido, @fechaPublicacion, @fechaExpiracion;
     UPDATE Anuncio SET Titulo = @titulo, Contenido = @contenido, Categoria = ISNULL(@categoria, 'ACADEMICO'),
            RecintoId = @recintoId, FechaPublicacion = ISNULL(@fechaPublicacion, FechaPublicacion),
            FechaExpiracion = @fechaExpiracion, Destacado = ISNULL(@destacado, 0)
@@ -130,6 +157,7 @@ CREATE OR ALTER PROCEDURE sp_Proceso_Crear
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Proceso_Validar @titulo, @categoria, @descripcion;
     INSERT INTO Proceso (Titulo, Categoria, Descripcion, Pasos, Requisitos, Departamento, PalabrasClave)
     VALUES (@titulo, @categoria, @descripcion, @pasos, @requisitos, @departamento, @palabrasClave);
     DECLARE @id INT = SCOPE_IDENTITY();
@@ -142,6 +170,7 @@ CREATE OR ALTER PROCEDURE sp_Proceso_Actualizar
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC sp_Proceso_Validar @titulo, @categoria, @descripcion;
     UPDATE Proceso SET Titulo = @titulo, Categoria = @categoria, Descripcion = @descripcion, Pasos = @pasos,
            Requisitos = @requisitos, Departamento = @departamento, PalabrasClave = @palabrasClave
     WHERE ProcesoId = @id;

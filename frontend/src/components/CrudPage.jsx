@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import MapaRecintos from './MapaRecintos.jsx';
+import { validarFormulario } from '../validaciones.js';
 
 /**
  * Página CRUD genérica (listar, buscar, crear, editar, eliminar).
@@ -132,13 +133,27 @@ export default function CrudPage({ titulo, descripcion, endpoint, columnas, camp
 function Formulario({ titulo, campos, opciones, inicial, onCancelar, onGuardar }) {
   const [datos, setDatos] = useState(inicial);
   const [error, setError] = useState('');
+  const [campoInvalido, setCampoInvalido] = useState(null);
   const [guardando, setGuardando] = useState(false);
-  const cambiar = (campo, valor) => setDatos((d) => ({ ...d, [campo]: valor }));
+  const cambiar = (campo, valor) => {
+    setDatos((d) => ({ ...d, [campo]: valor }));
+    if (campo === campoInvalido) setCampoInvalido(null);
+  };
 
   async function enviar(e) {
     e.preventDefault();
+    // 1) Validación en la web (mismas reglas que los stored procedures)
+    const invalido = validarFormulario(campos, datos);
+    if (invalido) {
+      setError(invalido.mensaje);
+      setCampoInvalido(invalido.campo);
+      document.getElementById(invalido.campo)?.focus();
+      return;
+    }
+    // 2) Se envía al backend; si el SP rechaza algún dato, su mensaje se muestra igual
     setGuardando(true);
     setError('');
+    setCampoInvalido(null);
     try {
       await onGuardar(datos);
     } catch (err) {
@@ -150,13 +165,13 @@ function Formulario({ titulo, campos, opciones, inicial, onCancelar, onGuardar }
 
   return (
     <div className="modal-fondo" onMouseDown={(e) => e.target === e.currentTarget && onCancelar()}>
-      <form className="modal" onSubmit={enviar}>
+      <form className="modal" onSubmit={enviar} noValidate>
         <h2>{titulo}</h2>
         {error && <div className="alerta error">{error}</div>}
         <div className="form-grid">
           {campos.map((c) => (
             <Campo key={c.campo} c={c} valor={datos[c.campo]} datos={datos} opciones={opciones[c.campo]}
-                   cambiar={cambiar} />
+                   cambiar={cambiar} invalido={campoInvalido === c.campo} />
           ))}
         </div>
         <div className="modal-botones">
@@ -168,8 +183,8 @@ function Formulario({ titulo, campos, opciones, inicial, onCancelar, onGuardar }
   );
 }
 
-function Campo({ c, valor, datos, opciones, cambiar }) {
-  const comun = { id: c.campo, required: c.requerido };
+function Campo({ c, valor, datos, opciones, cambiar, invalido }) {
+  const comun = { id: c.campo, required: c.requerido, maxLength: c.largo, inputMode: c.modo, 'aria-invalid': invalido || undefined };
   let control;
   switch (c.tipo) {
     case 'textarea':
@@ -198,7 +213,7 @@ function Campo({ c, valor, datos, opciones, cambiar }) {
       );
   }
   return (
-    <label className={c.ancho ? 'completo' : ''} htmlFor={c.campo}>
+    <label className={`${c.ancho ? 'completo' : ''} ${invalido ? 'invalido' : ''}`.trim()} htmlFor={c.campo}>
       <span>{c.etiqueta}{c.requerido && ' *'}</span>
       {control}
     </label>
