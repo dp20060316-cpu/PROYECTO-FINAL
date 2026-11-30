@@ -1,4 +1,10 @@
-# UTA · Plataforma universitaria con microservicios
+# PROYECTO FINAL · UTA, plataforma universitaria con microservicios
+
+## 🎥 Video de presentación
+
+[![Video del proyecto](https://img.youtube.com/vi/pJOrRSt6eOs/hqdefault.jpg)](https://youtu.be/pJOrRSt6eOs)
+
+**Ver en YouTube:** https://youtu.be/pJOrRSt6eOs
 
 Proyecto universitario de la **Universidad Tecnológica Atlántica (UTA)**, una universidad ficticia con recintos en Santo Domingo, Santiago y La Romana.
 
