@@ -6,6 +6,12 @@
 
 **Ver en YouTube:** https://youtu.be/pJOrRSt6eOs
 
+## Capturas
+
+| Inicio del estudiante | Recintos y aulas |
+|---|---|
+| ![Inicio](docs/uta-inicio.jpg) | ![Mapa de recintos](docs/uta-recintos.jpg) |
+
 Proyecto universitario de la **Universidad Tecnológica Atlántica (UTA)**, una universidad ficticia con recintos en Santo Domingo, Santiago y La Romana.
 
 | Requisito | Cómo se cumple |
